@@ -1,0 +1,18 @@
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Backup artifacts
+/backups/
+/restore/
+*.archive
+*.tar
+*.tar.gz
+*.tgz
+
+# Logs
+*.log
+
+# macOS
+.DS_Store
