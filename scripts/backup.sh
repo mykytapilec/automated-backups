@@ -39,7 +39,7 @@ if [[ -f "${ENV_FILE}" ]]; then
     set +a
 fi
 
-for command in mongodump tar aws; do
+for command in mongodump tar aws python3; do
     command -v "${command}" >/dev/null 2>&1 || error "${command} is not installed."
 done
 
@@ -58,14 +58,26 @@ mkdir -p "${ARCHIVE_DIR}"
 
 TEMP_DIR="$(mktemp -d)"
 
+MONGODUMP_CONFIG="${TEMP_DIR}/mongodump.yml"
+
+MONGODUMP_ARGS=(
+    "--uri=${MONGODB_URI}"
+    "--username=${MONGODB_USERNAME}"
+    "--authenticationDatabase=admin"
+    "--db=${MONGODB_DATABASE}"
+    "--out=${TEMP_DIR}"
+)
+
+if [[ -n "${MONGODB_PASSWORD:-}" ]]; then
+    printf 'password: %s\n' "$(printf '%s' "${MONGODB_PASSWORD}" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')" > "${MONGODUMP_CONFIG}"
+    chmod 600 "${MONGODUMP_CONFIG}"
+
+    MONGODUMP_ARGS+=(--config="${MONGODUMP_CONFIG}")
+fi
+
 echo "Starting MongoDB backup..."
 
-mongodump \
-    --uri="${MONGODB_URI}" \
-    --username="${MONGODB_USERNAME}" \
-    --authenticationDatabase="admin" \
-    --db="${MONGODB_DATABASE}" \
-    --out="${TEMP_DIR}"
+mongodump "${MONGODUMP_ARGS[@]}"
 
 ARCHIVE_PATH="${ARCHIVE_DIR}/${MONGODB_DATABASE}_${TIMESTAMP}.tar.gz"
 
