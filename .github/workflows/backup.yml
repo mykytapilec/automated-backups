@@ -10,26 +10,18 @@ permissions:
 
 jobs:
   backup:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up MongoDB Database Tools
-        uses: brianlund/setup-mongodb-database-tools@v1
-        with:
-          version: "100.16.1"
-
-      - name: Install AWS CLI
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes awscli
-
       - name: Verify installed tools
         run: |
           mongodump --version
           aws --version
+          python3 --version
+          tar -cf /dev/null --files-from /dev/null
 
       - name: Run backup script
         env:
@@ -41,4 +33,5 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
           R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
         run: bash scripts/backup.sh
