@@ -7,6 +7,7 @@ ENV_FILE="${PROJECT_ROOT}/.env"
 R2_BUCKET_NAME="${R2_BUCKET_NAME:-automated-backups}"
 
 TEMP_DIR=""
+MONGORESTORE_CONFIG=""
 
 cleanup() {
     if [[ -n "${TEMP_DIR}" && -d "${TEMP_DIR}" ]]; then
@@ -27,7 +28,7 @@ if [[ -f "${ENV_FILE}" ]]; then
     set +a
 fi
 
-for command in aws mongorestore tar gzip; do
+for command in aws mongorestore tar gzip python3; do
     command -v "${command}" >/dev/null 2>&1 || error "${command} is not installed."
 done
 
@@ -90,14 +91,27 @@ if [[ "${CONFIRMATION}" != "RESTORE" ]]; then
     exit 0
 fi
 
+MONGORESTORE_ARGS=(
+    "--uri=${MONGODB_URI}"
+    "--username=${MONGODB_USERNAME}"
+    "--authenticationDatabase=admin"
+    "--nsInclude=${MONGODB_DATABASE}.*"
+    "--drop"
+)
+
+if [[ -n "${MONGODB_PASSWORD:-}" ]]; then
+    MONGORESTORE_CONFIG="${TEMP_DIR}/mongorestore.yml"
+
+    printf 'password: %s\n' "$(printf '%s' "${MONGODB_PASSWORD}" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')" > "${MONGORESTORE_CONFIG}"
+    chmod 600 "${MONGORESTORE_CONFIG}"
+
+    MONGORESTORE_ARGS+=(--config="${MONGORESTORE_CONFIG}")
+fi
+
 echo "Starting MongoDB restore..."
 
 mongorestore \
-    --uri="${MONGODB_URI}" \
-    --username="${MONGODB_USERNAME}" \
-    --authenticationDatabase="admin" \
-    --nsInclude="${MONGODB_DATABASE}.*" \
-    --drop \
+    "${MONGORESTORE_ARGS[@]}" \
     "${RESTORE_SOURCE}"
 
 echo "Database restored successfully."
